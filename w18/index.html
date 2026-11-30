@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>命運懲罰轉盤</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      color: #2d3436;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 980px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 2.1rem;
+      color: #2c3e50;
+      margin-bottom: 6px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    header p {
+      color: #576574;
+      font-size: 1rem;
+    }
+
+    /* 雙欄版面配置 */
+    .main-layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    /* 轉盤區域 */
+    .wheel-section {
+      flex: 1 1 400px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      width: 380px;
+      height: 380px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 12點鐘方向倒三角形指針 */
+    .pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 34px solid #e74c3c;
+      z-index: 10;
+      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.3));
+    }
+
+    #wheelCanvas {
+      border-radius: 50%;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+      border: 8px solid #ffffff;
+      transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+    }
+
+    /* 中央 SPIN 按鈕 */
+    .spin-btn {
+      position: absolute;
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: #2c3e50;
+      color: #ffffff;
+      font-size: 1.15rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+      border: 4px solid #ffffff;
+      cursor: pointer;
+      z-index: 5;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      transition: transform 0.15s, background 0.2s;
+    }
+
+    .spin-btn:hover:not(:disabled) {
+      background: #e74c3c;
+      transform: scale(1.07);
+    }
+
+    .spin-btn:disabled {
+      background: #95a5a6;
+      cursor: not-allowed;
+    }
+
+    /* 右側控制面板 */
+    .control-section {
+      flex: 1 1 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 12px;
+      color: #2c3e50;
+    }
+
+    /* 主題模式切換鈕 */
+    .preset-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .preset-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #dfe6e9;
+      background: #f8f9fa;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #2d3436;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .preset-btn:hover {
+      background: #e3f2fd;
+      border-color: #0984e3;
+      color: #0984e3;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #dfe6e9;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .input-group input:focus {
+      border-color: #0984e3;
+    }
+
+    .primary-btn {
+      padding: 10px 18px;
+      background: #0984e3;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .primary-btn:hover {
+      background: #0770c4;
+    }
+
+    .option-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      color: #636e72;
+    }
+
+    .option-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* 懲罰清單 */
+    .item-list {
+      list-style: none;
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .item-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8f9fa;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #d63031;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .delete-btn:hover {
+      background: #ffeaa7;
+    }
+
+    /* 歷史紀錄 */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .history-header h2 {
+      margin-bottom: 0;
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      color: #636e72;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .history-list {
+      list-style: none;
+      max-height: 130px;
+      overflow-y: auto;
+      font-size: 0.9rem;
+    }
+
+    .history-list li {
+      padding: 6px 0;
+      border-bottom: 1px dashed #dfe6e9;
+    }
+
+    .history-list .empty-tip {
+      color: #b2bec3;
+      border: none;
+    }
+
+    /* 中獎彈出視窗 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .modal.hidden {
+      display: none;
+    }
+
+    .modal-content {
+      background: #ffffff;
+      padding: 32px 28px;
+      border-radius: 18px;
+      text-align: center;
+      width: 90%;
+      max-width: 360px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25);
+      animation: popIn 0.25s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: #ffeaa7;
+      color: #d35400;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    .modal-content h2 {
+      font-size: 1.65rem;
+      color: #e74c3c;
+      margin-bottom: 22px;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <h1>🎡 命運懲罰轉盤</h1>
+      <p>選擇題庫或自訂項目，按下 SPIN 決定誰是今天的幸運兒！</p>
+    </header>
+
+    <main class="main-layout">
+      <!-- 左側：轉盤舞台區 -->
+      <section class="wheel-section">
+        <div class="wheel-wrapper">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="380" height="380"></canvas>
+          <button id="spinBtn" class="spin-btn">SPIN</button>
+        </div>
+      </section>
+
+      <!-- 右側：控制與清單區 -->
+      <section class="control-section">
+        <div class="card">
+          <h2>🎯 快速套用主題題庫</h2>
+          <div class="preset-group">
+            <button class="preset-btn" data-mode="party">🎉 溫和聚會版</button>
+            <button class="preset-btn" data-mode="dorm">🧹 宿舍家事版</button>
+            <button class="preset-btn" data-mode="hell">🔥 刺激地獄版</button>
+          </div>
+
+          <h2>📝 自訂懲罰項目</h2>
+          <div class="input-group">
+            <input type="text" id="itemInput" placeholder="輸入新懲罰（最多12字）" maxlength="12">
+            <button id="addBtn" class="primary-btn">新增</button>
+          </div>
+
+          <div class="option-row">
+            <label>
+              <input type="checkbox" id="removeAfterSpin"> 抽中後自動移除
+            </label>
+            <label>
+              <input type="checkbox" id="soundToggle" checked> 開啟音效
+            </label>
+          </div>
+
+          <ul id="itemList" class="item-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="history-header">
+            <h2>📜 抽籤紀錄</h2>
+            <button id="clearHistoryBtn" class="text-btn">清空</button>
+          </div>
+          <ul id="historyList" class="history-list">
+            <li class="empty-tip">尚未開始抽籤</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 中獎結果彈出視窗 -->
+  <div id="resultModal" class="modal hidden">
+    <div class="modal-content">
+      <span class="modal-badge">💥 命運的安排</span>
+      <h2 id="resultText">懲罰內容</h2>
+      <button id="closeModalBtn" class="primary-btn">乖乖接受懲罰</button>
+    </div>
+  </div>
+
+  <script>
+    // 預設主題題庫
+    const presets = {
+      party: [
+        "模仿動物10秒",
+        "真心話一題",
+        "對左邊的人比愛心",
+        "唱副歌一段",
+        "深蹲 15 下",
+        "安全過關！"
+      ],
+      dorm: [
+        "倒垃圾一週",
+        "洗全寢杯碗",
+        "負責買宵夜跑腿",
+        "掃地拖地一次",
+        "幫室友吹頭髮",
+        "免除家事一次"
+      ],
+      hell: [
+        "請全場喝飲料",
+        "發一則搞笑限動",
+        "打電話給朋友告白",
+        "手機相簿公開一張",
+        "原地轉10圈走路",
+        "奇蹟逃過一劫"
+      ]
+    };
+
+    let punishments = [...presets.party];
+
+    const colors = [
+      "#FF7675", "#74B9FF", "#55EFC4",
+      "#FFEAA7", "#A29BFE", "#FAB1A0",
+      "#81ECEC", "#FD79A8"
+    ];
+
+    let history = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+    let lastSelectedIndex = -1;
+
+    // DOM 元素
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const itemInput = document.getElementById("itemInput");
+    const addBtn = document.getElementById("addBtn");
+    const itemList = document.getElementById("itemList");
+    const historyList = document.getElementById("historyList");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const removeAfterSpinCheckbox = document.getElementById("removeAfterSpin");
+    const soundToggleCheckbox = document.getElementById("soundToggle");
+
+    const resultModal = document.getElementById("resultModal");
+    const resultText = document.getElementById("resultText");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    // 內建簡易 Web Audio 音效（不需外部音檔）
+    function playTone(freq, duration, type = "sine") {
+      if (!soundToggleCheckbox.checked) return;
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // 繪製轉盤
+    function drawWheel() {
+      const numItems = punishments.length;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const radius = canvas.width / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (numItems === 0) {
+        ctx.fillStyle = "#dfe6e9";
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+        ctx.fill();
+
+        ctx.fillStyle = "#636e72";
+        ctx.font = "bold 18px Microsoft JhengHei";
+        ctx.textAlign = "center";
+        ctx.fillText("請先新增懲罰項目", centerX, centerY - 50);
+        return;
+      }
+
+      const arcAngle = (2 * Math.PI) / numItems;
+
+      for (let i = 0; i < numItems; i++) {
+        const startAngle = i * arcAngle;
+        const endAngle = startAngle + arcAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // 扇形文字
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(startAngle + arcAngle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#2d3436";
+        ctx.font = "bold 15px Microsoft JhengHei";
+        ctx.fillText(punishments[i], radius - 22, 5);
+        ctx.restore();
+      }
+    }
+
+    // 更新懲罰清單
+    function renderItemList() {
+      itemList.innerHTML = "";
+      punishments.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span>${index + 1}. ${item}</span>
+          <button class="delete-btn" data-index="${index}" title="刪除">✕</button>
+        `;
+        itemList.appendChild(li);
+      });
+
+      document.querySelectorAll(".delete-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          if (isSpinning) return;
+          const idx = Number(e.target.dataset.index);
+          punishments.splice(idx, 1);
+          updateAll();
+        });
+      });
+
+      spinBtn.disabled = punishments.length < 2;
+    }
+
+    // 新增項目
+    function addItem() {
+      if (isSpinning) return;
+      const text = itemInput.value.trim();
+      if (!text) return;
+
+      punishments.push(text);
+      itemInput.value = "";
+      playTone(520, 0.1);
+      updateAll();
+    }
+
+    // 旋轉轉盤
+    function spinWheel() {
+      if (isSpinning || punishments.length < 2) return;
+
+      isSpinning = true;
+      spinBtn.disabled = true;
+      playTone(300, 0.15, "triangle");
+
+      const extraSpins = (5 + Math.floor(Math.random() * 4)) * 360;
+      const randomDegree = Math.floor(Math.random() * 360);
+      currentRotation += extraSpins + randomDegree;
+
+      canvas.style.transform = `rotate(${currentRotation}deg)`;
+    }
+
+    // 旋轉結束計算中獎格
+    canvas.addEventListener("transitionend", () => {
+      if (!isSpinning) return;
+
+      const numItems = punishments.length;
+      const sliceAngle = 360 / numItems;
+      const normalizedRotation = currentRotation % 360;
+      const pointerAngle = (270 - normalizedRotation + 360) % 360;
+      lastSelectedIndex = Math.floor(pointerAngle / sliceAngle);
+
+      const chosenPunishment = punishments[lastSelectedIndex];
+
+      // 中獎提示音
+      playTone(587.33, 0.12);
+      setTimeout(() => playTone(880, 0.25), 110);
+
+      addHistory(chosenPunishment);
+      resultText.textContent = chosenPunishment;
+      resultModal.classList.remove("hidden");
+
+      isSpinning = false;
+      spinBtn.disabled = punishments.length < 2;
+    });
+
+    // 歷史紀錄
+    function addHistory(text) {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      history.unshift(`[${timeStr}] ${text}`);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (history.length === 0) {
+        historyList.innerHTML = `<li class="empty-tip">尚未開始抽籤</li>`;
+        return;
+      }
+      historyList.innerHTML = history.map((record) => `<li>${record}</li>`).join("");
+    }
+
+    // 關閉彈窗與抽後移除判斷
+    closeModalBtn.addEventListener("click", () => {
+      resultModal.classList.add("hidden");
+      if (removeAfterSpinCheckbox.checked && lastSelectedIndex !== -1) {
+        punishments.splice(lastSelectedIndex, 1);
+        lastSelectedIndex = -1;
+        updateAll();
+      }
+    });
+
+    // 切換預設主題題庫
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        if (isSpinning) return;
+        const mode = e.target.dataset.mode;
+        punishments = [...presets[mode]];
+        playTone(440, 0.1);
+        updateAll();
+      });
+    });
+
+    function updateAll() {
+      renderItemList();
+      drawWheel();
+    }
+
+    spinBtn.addEventListener("click", spinWheel);
+    addBtn.addEventListener("click", addItem);
+    itemInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") addItem();
+    });
+    clearHistoryBtn.addEventListener("click", () => {
+      history = [];
+      renderHistory();
+    });
+
+    // 初始化
+    updateAll();
+  </script>
+</body>
+</html>
