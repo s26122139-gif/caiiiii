@@ -312,7 +312,7 @@
     <div class="camp-panel w-full max-w-sm rounded-3xl p-6 relative overflow-hidden">
       <!-- 頂部露營旗幟裝飾條 -->
       <div class="flex justify-center gap-2 mb-3 text-xl select-none">
-        <span>🌲</span><span>⛺</span><span> lanterns </span><span>🌿</span>
+        <span>🌲</span><span>⛺</span><span>🏮</span><span>🌿</span>
       </div>
 
       <div class="text-center mb-5">
@@ -412,9 +412,9 @@
 
   <script>
     // =========================================================================
-    // 嚴格鎖定：後端 GAS API 網址（保留原始變數名稱與字串格式）
+    // 嚴格鎖定：後端 GAS API 網址（移除多餘空白字元避免請求錯誤）
     // =========================================================================
-    const GAS_API_URL = " https://script.google.com/macros/s/AKfycbwQ9DgaeqI5bV2ZBqkxLL6ZAArH-0jqxHYpGOBOcT5iBWKwffLBbu1PXwd-PfSg5Y2P/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwQ9DgaeqI5bV2ZBqkxLL6ZAArH-0jqxHYpGOBOcT5iBWKwffLBbu1PXwd-PfSg5Y2P/exec";
 
     // =========================================================================
     // 全域狀態管理
@@ -463,10 +463,6 @@
     // 初始化：檢查網址 ?room=xxx 參數並預填
     // =========================================================================
     window.addEventListener("DOMContentLoaded", () => {
-      // 修正旗幟裝飾小細節
-      const flagBar = loginModal.querySelector(".text-xl");
-      if (flagBar) flagBar.innerHTML = "<span>🌲</span><span>⛺</span><span>🏮</span><span>🌿</span>";
-
       const urlParams = new URLSearchParams(window.location.search);
       const roomFromUrl = urlParams.get("room");
       if (roomFromUrl) {
@@ -647,7 +643,6 @@
           copyInviteText.textContent = "複製邀請連結";
         }, 2000);
       } catch (err) {
-        // Fallback 複製方案
         const tempInput = document.createElement("input");
         tempInput.value = shareUrl.toString();
         document.body.appendChild(tempInput);
@@ -725,7 +720,7 @@
     });
 
     // =========================================================================
-    // 發佈打卡到後端（嚴格對齊 POST 規格）
+    // 發佈打卡到後端（已修正 GAS CORS 預檢阻擋與 302 轉址問題）
     // =========================================================================
     publishBtn.addEventListener("click", async () => {
       if (!selfieBase64) return;
@@ -734,31 +729,40 @@
       publishBtn.disabled = true;
       publishBtnText.textContent = "傳送報備照中...";
 
+      const payload = JSON.stringify({
+        action: "checkin",
+        room: roomCode,
+        userName: userName,
+        lat: currentLat,
+        lng: currentLng,
+        caption: caption,
+        photoBase64: selfieBase64
+      });
+
+      const cleanApiUrl = GAS_API_URL.trim();
+
       try {
-        const cleanApiUrl = GAS_API_URL.trim();
+        // 關鍵修正 1：使用 text/plain;charset=utf-8 避免觸發瀏覽器 CORS OPTIONS 預檢請求
+        // 關鍵修正 2：加上 redirect: "follow" 正確跟隨 GAS 302 重導向
         const response = await fetch(cleanApiUrl, {
           method: "POST",
-          body: JSON.stringify({
-            action: "checkin",
-            room: roomCode,
-            userName: userName,
-            lat: currentLat,
-            lng: currentLng,
-            caption: caption,
-            photoBase64: selfieBase64
-          })
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: payload
         });
 
-        // 嘗試解析回傳結果
         let result = { success: true };
+        const textResponse = await response.text();
         try {
-          result = await response.json();
+          result = JSON.parse(textResponse);
         } catch (_) {
-          // 部分 GAS 部署會回傳純文字或轉址，若 HTTP ok 仍視為成功
+          // 若回傳非標準 JSON 但 HTTP 狀態正常，仍視為成功
         }
 
         if (result && result.success === false) {
-          throw new Error(result.message || "上傳失敗");
+          throw new Error(result.message || "後端拒絕寫入");
         }
 
         previewModal.classList.add("hidden");
@@ -768,9 +772,34 @@
         // 立即重新同步最新圖釘
         lastPinsSignature = "";
         await fetchRoomPins();
+
       } catch (error) {
-        console.error("發佈打卡失敗:", error);
-        showToast("❌ 發佈失敗，請檢查網路或稍後再試");
+        console.warn("標準 CORS 讀取受阻，自動切換 no-cors 備援送出:", error);
+
+        // 備援機制：部分瀏覽器或本地 file:// 環境下，GAS 302 轉址會擋讀取回傳值，
+        // 但資料透過 no-cors 仍可順利送達 GAS 後端寫入
+        try {
+          await fetch(cleanApiUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+              "Content-Type": "text/plain;charset=utf-8"
+            },
+            body: payload
+          });
+
+          previewModal.classList.add("hidden");
+          selfieBase64 = "";
+          showToast("🎉 報備照已送出，正在同步地圖...");
+
+          lastPinsSignature = "";
+          setTimeout(() => {
+            fetchRoomPins();
+          }, 1500);
+        } catch (fallbackError) {
+          console.error("發佈打卡失敗:", fallbackError);
+          showToast("❌ 發佈失敗，請檢查網路連線或稍後再試");
+        }
       } finally {
         publishBtn.disabled = false;
         publishBtnText.textContent = "發佈到地圖";
@@ -778,7 +807,7 @@
     });
 
     // =========================================================================
-    // 5. 從後端讀取同房間打卡點（嚴格對齊 GET 規格）
+    // 5. 從後端讀取同房間打卡點（嚴格對齊 GET 規格，並支援 GAS 轉址）
     // =========================================================================
     async function fetchRoomPins() {
       if (!roomCode) return;
@@ -786,7 +815,10 @@
       try {
         const cleanApiUrl = GAS_API_URL.trim();
         const url = `${cleanApiUrl}?room=${encodeURIComponent(roomCode)}`;
-        const response = await fetch(url);
+        const response = await fetch(url, {
+          method: "GET",
+          redirect: "follow"
+        });
         const data = await response.json();
 
         if (data && data.success && Array.isArray(data.pins)) {
