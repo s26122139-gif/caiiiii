@@ -1,669 +1,1342 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>命運懲罰轉盤</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多人連線懲罰轉盤派對 | 免註冊 P2P 即時連線</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 PeerJS 實現免註冊 WebRTC P2P 多人即時連線 -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- 引入 Tone.js 產生轉盤音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 
-    body {
-      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-      color: #2d3436;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 24px 16px;
-    }
-
-    .app-container {
-      width: 100%;
-      max-width: 980px;
-    }
-
-    header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-
-    header h1 {
-      font-size: 2.1rem;
-      color: #2c3e50;
-      margin-bottom: 6px;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
-    }
-
-    header p {
-      color: #576574;
-      font-size: 1rem;
-    }
-
-    /* 雙欄版面配置 */
-    .main-layout {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 32px;
-      align-items: flex-start;
-      justify-content: center;
-    }
-
-    /* 轉盤區域 */
-    .wheel-section {
-      flex: 1 1 400px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 16px;
-    }
-
-    .wheel-wrapper {
-      position: relative;
-      width: 380px;
-      height: 380px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    /* 12點鐘方向倒三角形指針 */
-    .pointer {
-      position: absolute;
-      top: -18px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 0;
-      height: 0;
-      border-left: 18px solid transparent;
-      border-right: 18px solid transparent;
-      border-top: 34px solid #e74c3c;
-      z-index: 10;
-      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.3));
-    }
-
-    #wheelCanvas {
-      border-radius: 50%;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
-      border: 8px solid #ffffff;
-      transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
-    }
-
-    /* 中央 SPIN 按鈕 */
-    .spin-btn {
-      position: absolute;
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background: #2c3e50;
-      color: #ffffff;
-      font-size: 1.15rem;
-      font-weight: bold;
-      letter-spacing: 1px;
-      border: 4px solid #ffffff;
-      cursor: pointer;
-      z-index: 5;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-      transition: transform 0.15s, background 0.2s;
-    }
-
-    .spin-btn:hover:not(:disabled) {
-      background: #e74c3c;
-      transform: scale(1.07);
-    }
-
-    .spin-btn:disabled {
-      background: #95a5a6;
-      cursor: not-allowed;
-    }
-
-    /* 右側控制面板 */
-    .control-section {
-      flex: 1 1 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-
-    .card {
-      background: #ffffff;
-      padding: 20px;
-      border-radius: 16px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-    }
-
-    .card h2 {
-      font-size: 1.1rem;
-      margin-bottom: 12px;
-      color: #2c3e50;
-    }
-
-    /* 主題模式切換鈕 */
-    .preset-group {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-
-    .preset-btn {
-      flex: 1;
-      padding: 8px 10px;
-      border: 1px solid #dfe6e9;
-      background: #f8f9fa;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: bold;
-      color: #2d3436;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .preset-btn:hover {
-      background: #e3f2fd;
-      border-color: #0984e3;
-      color: #0984e3;
-    }
-
-    .input-group {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .input-group input {
-      flex: 1;
-      padding: 10px 12px;
-      border: 1px solid #dfe6e9;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      outline: none;
-    }
-
-    .input-group input:focus {
-      border-color: #0984e3;
-    }
-
-    .primary-btn {
-      padding: 10px 18px;
-      background: #0984e3;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: bold;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .primary-btn:hover {
-      background: #0770c4;
-    }
-
-    .option-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 0.88rem;
-      color: #636e72;
-    }
-
-    .option-row label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    /* 懲罰清單 */
-    .item-list {
-      list-style: none;
-      max-height: 200px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .item-list li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #f8f9fa;
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 0.92rem;
-    }
-
-    .delete-btn {
-      background: none;
-      border: none;
-      color: #d63031;
-      font-weight: bold;
-      cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
-
-    .delete-btn:hover {
-      background: #ffeaa7;
-    }
-
-    /* 歷史紀錄 */
-    .history-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    .history-header h2 {
-      margin-bottom: 0;
-    }
-
-    .text-btn {
-      background: none;
-      border: none;
-      color: #636e72;
-      font-size: 0.85rem;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-
-    .history-list {
-      list-style: none;
-      max-height: 130px;
-      overflow-y: auto;
-      font-size: 0.9rem;
-    }
-
-    .history-list li {
-      padding: 6px 0;
-      border-bottom: 1px dashed #dfe6e9;
-    }
-
-    .history-list .empty-tip {
-      color: #b2bec3;
-      border: none;
-    }
-
-    /* 中獎彈出視窗 */
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.55);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 100;
-    }
-
-    .modal.hidden {
-      display: none;
-    }
-
-    .modal-content {
-      background: #ffffff;
-      padding: 32px 28px;
-      border-radius: 18px;
-      text-align: center;
-      width: 90%;
-      max-width: 360px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25);
-      animation: popIn 0.25s ease-out;
-    }
-
-    @keyframes popIn {
-      from { transform: scale(0.85); opacity: 0; }
-      to { transform: scale(1); opacity: 1; }
-    }
-
-    .modal-badge {
-      display: inline-block;
-      background: #ffeaa7;
-      color: #d35400;
-      padding: 4px 14px;
-      border-radius: 20px;
-      font-size: 0.85rem;
-      font-weight: bold;
-      margin-bottom: 12px;
-    }
-
-    .modal-content h2 {
-      font-size: 1.65rem;
-      color: #e74c3c;
-      margin-bottom: 22px;
-      word-break: break-word;
-    }
-  </style>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #4f46e5 0%, #9333ea 50%, #ec4899 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-party {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 10px;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.38s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+        }
+        @keyframes tickWiggle {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            50% { transform: translateX(-50%) rotate(-18deg); }
+        }
+        .pointer-tick {
+            animation: tickWiggle 0.08s ease-in-out;
+        }
+    </style>
 </head>
-<body>
-  <div class="app-container">
-    <header>
-      <h1>🎡 命運懲罰轉盤</h1>
-      <p>選擇題庫或自訂項目，按下 SPIN 決定誰是今天的幸運兒！</p>
+<body class="text-slate-800 antialiased selection:bg-pink-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="w-full bg-white/15 backdrop-blur-md border-b border-white/20 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-pink-500 flex items-center justify-center text-white text-xl shadow-lg">
+                    <i class="fa-solid fa-dharmachakra fa-spin" style="--fa-animation-duration: 12s;"></i>
+                </div>
+                <div>
+                    <h1 class="text-white font-black text-lg sm:text-xl tracking-wide font-party drop-shadow">
+                        懲罰轉盤大亂鬥
+                    </h1>
+                    <p class="text-white/85 text-xs hidden sm:block">免註冊 P2P 多人即時連線版</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- 音效開關 -->
+                <button id="soundToggleBtn" class="px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-medium transition flex items-center gap-1.5" title="切換音效">
+                    <i id="soundIcon" class="fa-solid fa-volume-high"></i>
+                    <span class="hidden md:inline">音效開啟</span>
+                </button>
+                <!-- 期末報告原理說明按鈕 -->
+                <button id="openArchModalBtn" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span>期末報告原理說明</span>
+                </button>
+            </div>
+        </div>
     </header>
 
-    <main class="main-layout">
-      <!-- 左側：轉盤舞台區 -->
-      <section class="wheel-section">
-        <div class="wheel-wrapper">
-          <div class="pointer"></div>
-          <canvas id="wheelCanvas" width="380" height="380"></canvas>
-          <button id="spinBtn" class="spin-btn">SPIN</button>
-        </div>
-      </section>
+    <!-- 全域提示訊息 Toast -->
+    <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
 
-      <!-- 右側：控制與清單區 -->
-      <section class="control-section">
-        <div class="card">
-          <h2>🎯 快速套用主題題庫</h2>
-          <div class="preset-group">
-            <button class="preset-btn" data-mode="party">🎉 溫和聚會版</button>
-            <button class="preset-btn" data-mode="dorm">🧹 宿舍家事版</button>
-            <button class="preset-btn" data-mode="hell">🔥 刺激地獄版</button>
-          </div>
+    <!-- 主容器 -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
 
-          <h2>📝 自訂懲罰項目</h2>
-          <div class="input-group">
-            <input type="text" id="itemInput" placeholder="輸入新懲罰（最多12字）" maxlength="12">
-            <button id="addBtn" class="primary-btn">新增</button>
-          </div>
+        <!-- ==================== 畫面 1：極簡大廳 (Lobby) ==================== -->
+        <section id="lobbySection" class="max-w-lg mx-auto mt-4 sm:mt-8">
+            <div class="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl p-6 sm:p-8 border border-white">
+                <div class="text-center mb-6">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-black mb-2">
+                        ⚡ 免註冊・免設定・輸入名字直接開玩
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-800">派對懲罰轉盤</h2>
+                    <p class="text-slate-500 text-sm mt-1">建立房間分享房號，朋友輸入房號即可跨手機同步連線！</p>
+                </div>
 
-          <div class="option-row">
-            <label>
-              <input type="checkbox" id="removeAfterSpin"> 抽中後自動移除
-            </label>
-            <label>
-              <input type="checkbox" id="soundToggle" checked> 開啟音效
-            </label>
-          </div>
+                <!-- 玩家暱稱輸入 -->
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-bold text-slate-700">
+                            <i class="fa-solid fa-user-astronaut text-purple-600 mr-1"></i> 你的玩家暱稱
+                        </label>
+                        <button type="button" id="randomNameBtn" class="text-xs text-purple-600 hover:text-purple-800 font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-dice"></i> 隨機換一個
+                        </button>
+                    </div>
+                    <input type="text" id="nicknameInput" maxlength="12" placeholder="輸入你的暱稱..."
+                        class="w-full px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-purple-500 focus:outline-none text-base font-bold text-slate-800 bg-slate-50 transition">
+                </div>
 
-          <ul id="itemList" class="item-list"></ul>
-        </div>
+                <!-- 建立新房間 -->
+                <button id="createRoomBtn"
+                    class="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 text-white font-black text-lg btn-3d flex items-center justify-center gap-2 mb-6">
+                    <i class="fa-solid fa-plus-circle"></i>
+                    <span id="createBtnText">建立新房間 (當房主)</span>
+                </button>
 
-        <div class="card">
-          <div class="history-header">
-            <h2>📜 抽籤紀錄</h2>
-            <button id="clearHistoryBtn" class="text-btn">清空</button>
-          </div>
-          <ul id="historyList" class="history-list">
-            <li class="empty-tip">尚未開始抽籤</li>
-          </ul>
-        </div>
-      </section>
+                <div class="relative flex py-2 items-center mb-6">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="flex-shrink mx-4 text-slate-400 text-xs font-bold">或者加入朋友的房間</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+
+                <!-- 加入現有房間 -->
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="roomCodeInput" maxlength="12" placeholder="輸入房號 (例如 8821)"
+                        class="flex-1 px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-center uppercase font-black tracking-widest text-lg bg-slate-50">
+                    <button id="joinRoomBtn"
+                        class="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-base btn-3d flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span id="joinBtnText">加入房間</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 畫面 2：遊戲房間 (Game Room) ==================== -->
+        <section id="roomSection" class="hidden">
+            <!-- 房間資訊頂部卡片 -->
+            <div class="bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-xl mb-6 flex flex-wrap items-center justify-between gap-4 border border-white">
+                <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+                    <div class="bg-purple-100 text-purple-700 px-4 py-2 rounded-2xl border border-purple-200">
+                        <span class="text-xs font-bold block text-purple-500">房間號碼 (分享給朋友)</span>
+                        <div class="flex items-center gap-2">
+                            <span id="displayRoomCode" class="text-2xl font-black tracking-wider font-party">-----</span>
+                            <button id="copyRoomCodeBtn" class="px-2.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition flex items-center gap-1" title="複製房號">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>複製</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="roleBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800">
+                                👑 房主
+                            </span>
+                            <span id="myDisplayName" class="font-bold text-slate-800 text-base sm:text-lg">玩家</span>
+                        </div>
+                        <p id="connectionHintText" class="text-xs text-emerald-600 font-bold mt-0.5">
+                            <i class="fa-solid fa-wifi mr-1"></i> P2P 即時連線運作中
+                        </p>
+                    </div>
+                </div>
+
+                <button id="leaveRoomBtn" class="px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-door-open"></i>
+                    <span>離開房間</span>
+                </button>
+            </div>
+
+            <!-- 三欄式響應式主遊戲區 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- 左欄：在線玩家與受罰對象設定 (3 欄) -->
+                <div class="lg:col-span-3 space-y-6">
+                    <!-- 在線玩家列表 -->
+                    <div class="bg-white/95 rounded-3xl p-5 shadow-xl border border-white">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-black text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-users text-indigo-600"></i>
+                                <span>在線玩家</span>
+                            </h3>
+                            <span id="playerCountBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-black">1 人</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mb-2" id="clickPlayerHint">💡 房主可直接點擊玩家頭像指定受罰對象</p>
+                        <ul id="playersList" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                            <!-- 動態產生玩家列表 -->
+                        </ul>
+                    </div>
+
+                    <!-- 受罰對象選擇器 (房主可控，訪客同步檢視) -->
+                    <div class="bg-white/95 rounded-3xl p-5 shadow-xl border border-white">
+                        <h3 class="font-black text-slate-800 flex items-center gap-2 mb-3">
+                            <i class="fa-solid fa-crosshairs text-rose-500"></i>
+                            <span>受罰對象模式</span>
+                        </h3>
+
+                        <div class="space-y-2">
+                            <label class="flex items-center gap-2.5 p-3 rounded-2xl border-2 border-purple-200 bg-purple-50/60 cursor-pointer hover:bg-purple-50 transition">
+                                <input type="radio" name="targetMode" value="random" checked class="w-4 h-4 text-purple-600 focus:ring-purple-500">
+                                <div>
+                                    <span class="font-bold text-sm text-slate-800 block">🎲 隨機抽一位在線玩家</span>
+                                    <span class="text-xs text-slate-500">系統自動從房間內隨機抽選</span>
+                                </div>
+                            </label>
+
+                            <label class="flex items-center gap-2.5 p-3 rounded-2xl border-2 border-slate-200 cursor-pointer hover:bg-slate-50 transition">
+                                <input type="radio" name="targetMode" value="specific" class="w-4 h-4 text-purple-600 focus:ring-purple-500">
+                                <div class="flex-1">
+                                    <span class="font-bold text-sm text-slate-800 block">🎯 指定特定玩家</span>
+                                    <select id="specificPlayerSelect" disabled
+                                        class="mt-1.5 w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm font-bold bg-white disabled:opacity-50">
+                                    </select>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 中欄：HTML5 Canvas 懲罰轉盤區 (6 欄) -->
+                <div class="lg:col-span-6">
+                    <div class="bg-white/95 rounded-3xl p-5 sm:p-7 shadow-2xl border border-white flex flex-col items-center">
+                        <!-- 當前狀態提示條 -->
+                        <div id="wheelStatusBanner" class="w-full mb-4 py-2.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 text-center">
+                            <span class="text-sm font-bold text-indigo-800">
+                                ✨ 準備就緒！等待房主轉動懲罰轉盤
+                            </span>
+                        </div>
+
+                        <!-- 轉盤容器 -->
+                        <div class="relative w-full max-w-[380px] aspect-square my-2 flex items-center justify-center">
+                            <!-- 金屬質感頂部固定指針 -->
+                            <div id="wheelPointer" class="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 drop-shadow-xl pointer-events-none">
+                                <svg width="46" height="54" viewBox="0 0 46 54" fill="none">
+                                    <defs>
+                                        <linearGradient id="pointerGrad" x1="23" y1="0" x2="23" y2="54" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#FF5E7E"/>
+                                            <stop offset="100%" stop-color="#E11D48"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M23 52L5 15C5 8.37258 10.3726 3 17 3H29C35.6274 3 41 8.37258 41 15L23 52Z" fill="url(#pointerGrad)" stroke="#FFFFFF" stroke-width="3.5"/>
+                                    <circle cx="23" cy="16" r="5.5" fill="#FDE047" stroke="#FFFFFF" stroke-width="1.5"/>
+                                </svg>
+                            </div>
+
+                            <!-- 轉盤外框光環 -->
+                            <div class="w-full h-full rounded-full p-2.5 bg-gradient-to-tr from-amber-400 via-pink-500 to-indigo-500 shadow-2xl">
+                                <div class="w-full h-full rounded-full bg-white overflow-hidden relative">
+                                    <canvas id="wheelCanvas" class="w-full h-full block"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- 轉盤中心裝飾鈕 -->
+                            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white shadow-lg border-4 border-amber-400 flex items-center justify-center z-10 pointer-events-none">
+                                <span class="text-xl">🔥</span>
+                            </div>
+                        </div>
+
+                        <!-- 開始旋轉按鈕 (房主可點擊，訪客顯示同步等待) -->
+                        <div class="w-full max-w-sm mt-5">
+                            <button id="spinBtn"
+                                class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-300 hover:to-rose-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xl tracking-wider btn-3d flex items-center justify-center gap-3 shadow-orange-500/30 shadow-xl">
+                                <i id="spinBtnIcon" class="fa-solid fa-play"></i>
+                                <span id="spinBtnText">開始旋轉！</span>
+                            </button>
+                            <p id="spinPermissionHint" class="text-center text-xs text-slate-400 mt-2">
+                                所有連線玩家將同步看到完全相同的旋轉與結果
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右欄：懲罰項目編輯 & 歷史紀錄 (3 欄) -->
+                <div class="lg:col-span-3 space-y-6">
+                    <!-- 懲罰選項管理 -->
+                    <div class="bg-white/95 rounded-3xl p-5 shadow-xl border border-white">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-black text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-pink-600"></i>
+                                <span>轉盤懲罰項目</span>
+                            </h3>
+                            <span id="punishmentCountBadge" class="text-xs font-bold text-slate-500">0 項</span>
+                        </div>
+
+                        <!-- 新增懲罰輸入框 (僅房主顯示可編輯) -->
+                        <form id="addPunishmentForm" class="flex gap-1.5 mb-3">
+                            <input type="text" id="newPunishmentInput" maxlength="16" placeholder="輸入新懲罰..."
+                                class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 focus:border-pink-500 focus:outline-none text-sm font-medium">
+                            <button type="submit" class="px-3 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-sm transition shrink-0" title="新增懲罰">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </form>
+
+                        <!-- 懲罰清單 -->
+                        <ul id="punishmentsList" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                            <!-- 動態產生懲罰項目 -->
+                        </ul>
+
+                        <div id="punishmentFooterTools" class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center">
+                            <button id="resetDefaultPunishmentsBtn" class="text-xs text-slate-400 hover:text-purple-600 font-medium transition">
+                                <i class="fa-solid fa-rotate-left mr-1"></i>恢復預設懲罰
+                            </button>
+                            <span class="text-[11px] text-slate-400">最少保留 2 項</span>
+                        </div>
+                    </div>
+
+                    <!-- 本局抽籤歷史紀錄 -->
+                    <div class="bg-white/95 rounded-3xl p-5 shadow-xl border border-white">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-black text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-amber-500"></i>
+                                <span>本局懲罰紀錄</span>
+                            </h3>
+                            <button id="clearHistoryBtn" class="text-xs text-slate-400 hover:text-rose-500 transition" title="清空紀錄">
+                                清空
+                            </button>
+                        </div>
+                        <ul id="historyList" class="space-y-2 max-h-52 overflow-y-auto pr-1 text-sm">
+                            <li class="text-center text-slate-400 text-xs py-4">尚未有抽選紀錄，快轉動轉盤吧！</li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </section>
     </main>
-  </div>
 
-  <!-- 中獎結果彈出視窗 -->
-  <div id="resultModal" class="modal hidden">
-    <div class="modal-content">
-      <span class="modal-badge">💥 命運的安排</span>
-      <h2 id="resultText">懲罰內容</h2>
-      <button id="closeModalBtn" class="primary-btn">乖乖接受懲罰</button>
+    <!-- ==================== 彈窗 1：轉盤結果大揭曉 ==================== -->
+    <div id="resultModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-4 border-amber-400 animate-pop-in relative overflow-hidden">
+            <div class="absolute -top-10 -left-10 w-32 h-32 bg-amber-200/40 rounded-full blur-xl pointer-events-none"></div>
+            <div class="absolute -bottom-10 -right-10 w-32 h-32 bg-pink-200/40 rounded-full blur-xl pointer-events-none"></div>
+
+            <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 text-white text-3xl flex items-center justify-center shadow-lg">
+                😱
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-black tracking-wider mb-2">
+                命運的審判結果出爐！
+            </span>
+
+            <div class="my-4 p-4 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-200">
+                <p class="text-xs font-bold text-slate-400 mb-1">本次受罰幸運兒</p>
+                <p id="modalTargetPlayer" class="text-2xl sm:text-3xl font-black text-indigo-600 mb-3">玩家名稱</p>
+
+                <div class="w-12 h-0.5 bg-slate-200 mx-auto my-2"></div>
+
+                <p class="text-xs font-bold text-slate-400 mb-1">必須執行的懲罰</p>
+                <p id="modalPunishmentText" class="text-xl sm:text-2xl font-black text-rose-600">懲罰內容</p>
+            </div>
+
+            <button id="closeResultModalBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base btn-3d">
+                我知道了，願賭服輸！
+            </button>
+        </div>
     </div>
-  </div>
 
-  <script>
-    // 預設主題題庫
-    const presets = {
-      party: [
-        "模仿動物10秒",
-        "真心話一題",
-        "對左邊的人比愛心",
-        "唱副歌一段",
-        "深蹲 15 下",
-        "安全過關！"
-      ],
-      dorm: [
-        "倒垃圾一週",
-        "洗全寢杯碗",
-        "負責買宵夜跑腿",
-        "掃地拖地一次",
-        "幫室友吹頭髮",
-        "免除家事一次"
-      ],
-      hell: [
-        "請全場喝飲料",
-        "發一則搞笑限動",
-        "打電話給朋友告白",
-        "手機相簿公開一張",
-        "原地轉10圈走路",
-        "奇蹟逃過一劫"
-      ]
-    };
+    <!-- ==================== 彈窗 2：期末報告原理說明 ==================== -->
+    <div id="archModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl max-h-[88vh] overflow-y-auto animate-pop-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-diagram-project"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-lg sm:text-xl text-slate-800">期末報告原理說明：免伺服器多人連線</h3>
+                        <p class="text-xs text-slate-500">WebRTC P2P 點對點架構與轉盤物理演算法</p>
+                    </div>
+                </div>
+                <button id="closeArchModalBtn" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
 
-    let punishments = [...presets.party];
+            <!-- 簡易架構流程圖 -->
+            <div class="mb-5 p-4 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-mono overflow-x-auto">
+                <div class="text-amber-400 font-bold mb-2">// 星狀拓撲 P2P 連線架構 (Star Topology)</div>
+                <div class="flex flex-col sm:flex-row items-center justify-around gap-3 py-2 text-center">
+                    <div class="px-3 py-2 rounded-xl bg-indigo-600 border border-indigo-400">
+                        📱 訪客 A (Guest)
+                    </div>
+                    <div class="text-emerald-400 font-bold">⇄ WebRTC DataChannel ⇄</div>
+                    <div class="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-900 font-black shadow-lg">
+                        👑 房主 (Host)<br><span class="text-[11px] font-normal">狀態權威中心</span>
+                    </div>
+                    <div class="text-emerald-400 font-bold">⇄ WebRTC DataChannel ⇄</div>
+                    <div class="px-3 py-2 rounded-xl bg-pink-600 border border-pink-400">
+                        💻 訪客 B (Guest)
+                    </div>
+                </div>
+            </div>
 
-    const colors = [
-      "#FF7675", "#74B9FF", "#55EFC4",
-      "#FFEAA7", "#A29BFE", "#FAB1A0",
-      "#81ECEC", "#FD79A8"
-    ];
+            <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+                    <h4 class="font-black text-emerald-900 mb-1">1. 為什麼不需要自建後端伺服器也能多人連線？</h4>
+                    <p>傳統網頁遊戲需要架設伺服器並申請資料庫金鑰；本專案採用瀏覽器原生的 <strong>WebRTC (Web Real-Time Communication)</strong> 技術與 <strong>PeerJS</strong> 函式庫。建立房間時，房主會取得一組專屬的房間代碼（Peer ID），其他玩家輸入房號後，裝置之間會直接建立加密的<strong>點對點資料通道（DataChannel）</strong>進行即時傳輸，達到「零設定、免註冊、開箱即用」。</p>
+                </div>
 
-    let history = [];
-    let currentRotation = 0;
-    let isSpinning = false;
-    let lastSelectedIndex = -1;
+                <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                    <h4 class="font-black text-indigo-900 mb-1">2. 多人畫面如何做到「毫秒級同步」？</h4>
+                    <p>採用<strong>「狀態廣播機制」</strong>：房主負責維護房間內的玩家列表、懲罰項目與抽籤結果。當房主按下「開始旋轉」時，系統先在本地決定受罰玩家與目標停止角度，並將這組參數透過 P2P 廣播給所有連線的訪客。所有人的手機收到指令後，同時啟動相同的物理減速公式，因此轉盤會同時轉動並精準停在同一個懲罰上！</p>
+                </div>
 
-    // DOM 元素
-    const canvas = document.getElementById("wheelCanvas");
-    const ctx = canvas.getContext("2d");
-    const spinBtn = document.getElementById("spinBtn");
-    const itemInput = document.getElementById("itemInput");
-    const addBtn = document.getElementById("addBtn");
-    const itemList = document.getElementById("itemList");
-    const historyList = document.getElementById("historyList");
-    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
-    const removeAfterSpinCheckbox = document.getElementById("removeAfterSpin");
-    const soundToggleCheckbox = document.getElementById("soundToggle");
+                <div class="p-4 rounded-2xl bg-purple-50 border border-purple-100">
+                    <h4 class="font-black text-purple-900 mb-1">3. HTML5 Canvas 轉盤物理減速與音效合成</h4>
+                    <p>轉盤使用 <code>&lt;canvas&gt;</code> 動態切割 <code>2π / N</code> 扇形角度，動畫採用 <strong>Ease-Out Cubic 三次方緩動函數</strong>（<code>1 - (1 - t)^3</code>）模擬真實轉盤摩擦力。當指針每跨越一個扇形邊界時，透過 <strong>Tone.js</strong> 即時合成清脆的撥動聲（Tick），無需載入外部 MP3 檔案。</p>
+                </div>
+            </div>
 
-    const resultModal = document.getElementById("resultModal");
-    const resultText = document.getElementById("resultText");
-    const closeModalBtn = document.getElementById("closeModalBtn");
+            <div class="mt-6 text-right">
+                <button id="confirmArchModalBtn" class="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm">
+                    關閉說明
+                </button>
+            </div>
+        </div>
+    </div>
 
-    // 內建簡易 Web Audio 音效（不需外部音檔）
-    function playTone(freq, duration, type = "sine") {
-      if (!soundToggleCheckbox.checked) return;
-      try {
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {}
-    }
+    <!-- ==================== 核心 P2P 連線與遊戲邏輯 ==================== -->
+    <script>
+        // 1. 預設趣味懲罰列表
+        const DEFAULT_PUNISHMENTS = [
+            "真心話大冒險",
+            "學貓叫三聲 🐱",
+            "喝一大杯水 💧",
+            "做 10 下深蹲 🏋️",
+            "請大家喝飲料 🧋",
+            "發一張鬼臉照 🤪",
+            "誇獎左邊的人 💖",
+            "唱一首副歌 🎤"
+        ];
 
-    // 繪製轉盤
-    function drawWheel() {
-      const numItems = punishments.length;
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
-      const radius = canvas.width / 2;
+        // 轉盤繽紛配色盤
+        const WHEEL_COLORS = [
+            "#FF6B6B", "#4ECDC4", "#FFD166", "#6A4C93",
+            "#FF9F1C", "#2EC4B6", "#E71D36", "#3A86FF",
+            "#8338EC", "#FF006E", "#06D6A0", "#118AB2"
+        ];
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 隨機可愛暱稱庫
+        const RANDOM_ADJECTIVES = ["神秘", "派對", "幸運", "無敵", "快樂", "閃亮", "暴走", "呆萌"];
+        const RANDOM_NOUNS = ["玩家", "小貓", "企鵝", "超人", "勇者", "吃貨", "星人", "大師"];
 
-      if (numItems === 0) {
-        ctx.fillStyle = "#dfe6e9";
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-        ctx.fill();
+        // P2P 房間狀態管理
+        const PEER_PREFIX = "PARTY-WHEEL-"; // 避免與公共 PeerServer 上的其他專案撞名
+        let peer = null;
+        let isHost = false;
+        let myPeerId = null;
+        let myNickname = "";
+        let roomCode = "";
 
-        ctx.fillStyle = "#636e72";
-        ctx.font = "bold 18px Microsoft JhengHei";
-        ctx.textAlign = "center";
-        ctx.fillText("請先新增懲罰項目", centerX, centerY - 50);
-        return;
-      }
+        // 房主專用：儲存所有連入的訪客 DataConnection (Map: peerId -> conn)
+        const guestConnections = new Map();
+        // 訪客專用：儲存連向房主的 DataConnection
+        let hostConnection = null;
 
-      const arcAngle = (2 * Math.PI) / numItems;
+        // 共享房間狀態 (由房主維護並廣播給所有訪客)
+        let roomState = {
+            roomCode: "",
+            hostId: "",
+            players: [], // { id, name, isHost }
+            punishments: [...DEFAULT_PUNISHMENTS],
+            history: [] // { playerName, punishment, timeStr }
+        };
 
-      for (let i = 0; i < numItems; i++) {
-        const startAngle = i * arcAngle;
-        const endAngle = startAngle + arcAngle;
+        // 轉盤物理動畫與音效狀態
+        let currentRotation = 0;
+        let isSpinning = false;
+        let soundEnabled = true;
+        let synth = null;
 
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY);
-        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-        ctx.closePath();
-        ctx.fillStyle = colors[i % colors.length];
-        ctx.fill();
+        // DOM 元素參考
+        const lobbySection = document.getElementById('lobbySection');
+        const roomSection = document.getElementById('roomSection');
+        const nicknameInput = document.getElementById('nicknameInput');
+        const createRoomBtn = document.getElementById('createRoomBtn');
+        const joinRoomBtn = document.getElementById('joinRoomBtn');
+        const roomCodeInput = document.getElementById('roomCodeInput');
 
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const ctx = wheelCanvas.getContext('2d');
+        const wheelPointer = document.getElementById('wheelPointer');
 
-        // 扇形文字
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.rotate(startAngle + arcAngle / 2);
-        ctx.textAlign = "right";
-        ctx.fillStyle = "#2d3436";
-        ctx.font = "bold 15px Microsoft JhengHei";
-        ctx.fillText(punishments[i], radius - 22, 5);
-        ctx.restore();
-      }
-    }
+        // ==================== 初始化隨機暱稱 ====================
+        function generateRandomNickname() {
+            const adj = RANDOM_ADJECTIVES[Math.floor(Math.random() * RANDOM_ADJECTIVES.length)];
+            const noun = RANDOM_NOUNS[Math.floor(Math.random() * RANDOM_NOUNS.length)];
+            const num = Math.floor(100 + Math.random() * 900);
+            return `${adj}${noun}${num}`;
+        }
 
-    // 更新懲罰清單
-    function renderItemList() {
-      itemList.innerHTML = "";
-      punishments.forEach((item, index) => {
-        const li = document.createElement("li");
-        li.innerHTML = `
-          <span>${index + 1}. ${item}</span>
-          <button class="delete-btn" data-index="${index}" title="刪除">✕</button>
-        `;
-        itemList.appendChild(li);
-      });
-
-      document.querySelectorAll(".delete-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          if (isSpinning) return;
-          const idx = Number(e.target.dataset.index);
-          punishments.splice(idx, 1);
-          updateAll();
+        nicknameInput.value = generateRandomNickname();
+        document.getElementById('randomNameBtn').addEventListener('click', () => {
+            nicknameInput.value = generateRandomNickname();
         });
-      });
 
-      spinBtn.disabled = punishments.length < 2;
-    }
+        // ==================== Toast 提示訊息 ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgColors = {
+                info: 'bg-slate-800 text-white',
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-slate-900'
+            };
+            const icons = {
+                info: 'fa-circle-info',
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation'
+            };
 
-    // 新增項目
-    function addItem() {
-      if (isSpinning) return;
-      const text = itemInput.value.trim();
-      if (!text) return;
+            toast.className = `${bgColors[type] || bgColors.info} px-4 py-3 rounded-2xl shadow-xl font-bold text-sm flex items-center gap-2.5 animate-pop-in pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
 
-      punishments.push(text);
-      itemInput.value = "";
-      playTone(520, 0.1);
-      updateAll();
-    }
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
 
-    // 旋轉轉盤
-    function spinWheel() {
-      if (isSpinning || punishments.length < 2) return;
+        // ==================== Tone.js 音效引擎 ====================
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.005, decay: 0.08, sustain: 0, release: 0.05 }
+                }).toDestination();
+                synth.volume.value = -8;
+            }
+        }
 
-      isSpinning = true;
-      spinBtn.disabled = true;
-      playTone(300, 0.15, "triangle");
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (synth) synth.triggerAttackRelease("C6", "32n");
+                wheelPointer.classList.remove('pointer-tick');
+                void wheelPointer.offsetWidth;
+                wheelPointer.classList.add('pointer-tick');
+            } catch (e) {}
+        }
 
-      const extraSpins = (5 + Math.floor(Math.random() * 4)) * 360;
-      const randomDegree = Math.floor(Math.random() * 360);
-      currentRotation += extraSpins + randomDegree;
+        function playWinSound() {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                if (synth) {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {}
+        }
 
-      canvas.style.transform = `rotate(${currentRotation}deg)`;
-    }
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            const label = document.querySelector('#soundToggleBtn span');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                label.textContent = '音效開啟';
+                showToast('音效已開啟', 'info');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-rose-300';
+                label.textContent = '音效靜音';
+            }
+        });
 
-    // 旋轉結束計算中獎格
-    canvas.addEventListener("transitionend", () => {
-      if (!isSpinning) return;
+        // ==================== PeerJS 建立房間 (房主 Host) ====================
+        function generateShortCode() {
+            // 產生 4 碼易讀數字房號 (例如 8821)
+            return String(Math.floor(1000 + Math.random() * 9000));
+        }
 
-      const numItems = punishments.length;
-      const sliceAngle = 360 / numItems;
-      const normalizedRotation = currentRotation % 360;
-      const pointerAngle = (270 - normalizedRotation + 360) % 360;
-      lastSelectedIndex = Math.floor(pointerAngle / sliceAngle);
+        createRoomBtn.addEventListener('click', () => {
+            const name = nicknameInput.value.trim();
+            if (!name) {
+                showToast('請先輸入你的玩家暱稱！', 'warning');
+                nicknameInput.focus();
+                return;
+            }
 
-      const chosenPunishment = punishments[lastSelectedIndex];
+            myNickname = name;
+            isHost = true;
+            setLobbyLoading(true, 'create');
 
-      // 中獎提示音
-      playTone(587.33, 0.12);
-      setTimeout(() => playTone(880, 0.25), 110);
+            const shortCode = generateShortCode();
+            const fullPeerId = PEER_PREFIX + shortCode;
 
-      addHistory(chosenPunishment);
-      resultText.textContent = chosenPunishment;
-      resultModal.classList.remove("hidden");
+            // 初始化房主 Peer 節點
+            peer = new Peer(fullPeerId, { debug: 1 });
 
-      isSpinning = false;
-      spinBtn.disabled = punishments.length < 2;
-    });
+            peer.on('open', (id) => {
+                myPeerId = id;
+                roomCode = shortCode;
+                roomState = {
+                    roomCode: shortCode,
+                    hostId: id,
+                    players: [{ id: id, name: myNickname, isHost: true }],
+                    punishments: [...DEFAULT_PUNISHMENTS],
+                    history: []
+                };
 
-    // 歷史紀錄
-    function addHistory(text) {
-      const now = new Date();
-      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      history.unshift(`[${timeStr}] ${text}`);
-      renderHistory();
-    }
+                setLobbyLoading(false);
+                enterRoomUI();
+                showToast(`房間 ${shortCode} 建立成功！快把房號告訴朋友吧`, 'success');
+            });
 
-    function renderHistory() {
-      if (history.length === 0) {
-        historyList.innerHTML = `<li class="empty-tip">尚未開始抽籤</li>`;
-        return;
-      }
-      historyList.innerHTML = history.map((record) => `<li>${record}</li>`).join("");
-    }
+            // 監聽來自訪客的 P2P 連線請求
+            peer.on('connection', (conn) => {
+                conn.on('open', () => {
+                    guestConnections.set(conn.peer, conn);
+                });
 
-    // 關閉彈窗與抽後移除判斷
-    closeModalBtn.addEventListener("click", () => {
-      resultModal.classList.add("hidden");
-      if (removeAfterSpinCheckbox.checked && lastSelectedIndex !== -1) {
-        punishments.splice(lastSelectedIndex, 1);
-        lastSelectedIndex = -1;
-        updateAll();
-      }
-    });
+                conn.on('data', (msg) => {
+                    handleHostReceiveData(conn, msg);
+                });
 
-    // 切換預設主題題庫
-    document.querySelectorAll(".preset-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        if (isSpinning) return;
-        const mode = e.target.dataset.mode;
-        punishments = [...presets[mode]];
-        playTone(440, 0.1);
-        updateAll();
-      });
-    });
+                conn.on('close', () => {
+                    guestConnections.delete(conn.peer);
+                    const leftPlayer = roomState.players.find(p => p.id === conn.peer);
+                    if (leftPlayer) {
+                        roomState.players = roomState.players.filter(p => p.id !== conn.peer);
+                        showToast(`${leftPlayer.name} 離開了房間`, 'info');
+                        broadcastState();
+                        renderRoomUI();
+                    }
+                });
+            });
 
-    function updateAll() {
-      renderItemList();
-      drawWheel();
-    }
+            peer.on('error', (err) => {
+                console.error('Peer 錯誤:', err);
+                setLobbyLoading(false);
+                if (err.type === 'unavailable-id') {
+                    showToast('房號剛好被佔用，請再點一次建立房間！', 'warning');
+                } else {
+                    showToast('P2P 連線發生異常，請重試', 'error');
+                }
+            });
+        });
 
-    spinBtn.addEventListener("click", spinWheel);
-    addBtn.addEventListener("click", addItem);
-    itemInput.addEventListener("keypress", (e) => {
-      if (e.key === "Enter") addItem();
-    });
-    clearHistoryBtn.addEventListener("click", () => {
-      history = [];
-      renderHistory();
-    });
+        // 房主處理訪客傳來的訊息
+        function handleHostReceiveData(conn, msg) {
+            if (!msg || !msg.type) return;
 
-    // 初始化
-    updateAll();
-  </script>
+            if (msg.type === 'JOIN_REQUEST') {
+                // 避免重複加入
+                const existing = roomState.players.find(p => p.id === conn.peer);
+                if (existing) {
+                    existing.name = msg.name;
+                } else {
+                    roomState.players.push({
+                        id: conn.peer,
+                        name: msg.name || '神秘訪客',
+                        isHost: false
+                    });
+                }
+                showToast(`🎉 ${msg.name} 加入了房間！`, 'success');
+                broadcastState();
+                renderRoomUI();
+            }
+        }
+
+        // 房主將最新房間狀態廣播給所有連線中的訪客
+        function broadcastState() {
+            if (!isHost) return;
+            const payload = {
+                type: 'SYNC_STATE',
+                state: roomState
+            };
+            guestConnections.forEach((conn) => {
+                if (conn.open) {
+                    conn.send(payload);
+                }
+            });
+        }
+
+        // 房主廣播轉盤旋轉指令給所有訪客
+        function broadcastSpin(spinData) {
+            if (!isHost) return;
+            const payload = {
+                type: 'SPIN_START',
+                spinData: spinData
+            };
+            guestConnections.forEach((conn) => {
+                if (conn.open) {
+                    conn.send(payload);
+                }
+            });
+        }
+
+        // ==================== PeerJS 加入房間 (訪客 Guest) ====================
+        joinRoomBtn.addEventListener('click', () => {
+            const name = nicknameInput.value.trim();
+            // 允許玩家輸入 "8821" 或 "PARTY-8821"，自動萃取數字房號
+            let rawCode = roomCodeInput.value.trim().toUpperCase().replace('PARTY-', '');
+
+            if (!name) {
+                showToast('請先輸入你的玩家暱稱！', 'warning');
+                nicknameInput.focus();
+                return;
+            }
+            if (rawCode.length < 3) {
+                showToast('請輸入房主提供的房間號碼！', 'warning');
+                roomCodeInput.focus();
+                return;
+            }
+
+            myNickname = name;
+            isHost = false;
+            setLobbyLoading(true, 'join');
+
+            // 訪客不指定 ID，由 PeerServer 自動分配隨機 ID
+            peer = new Peer({ debug: 1 });
+
+            peer.on('open', (id) => {
+                myPeerId = id;
+                const targetHostPeerId = PEER_PREFIX + rawCode;
+                const conn = peer.connect(targetHostPeerId, { reliable: true });
+                hostConnection = conn;
+
+                // 設定連線超時保護 (8 秒連不上代表房號錯誤或房主已離開)
+                const connectTimeout = setTimeout(() => {
+                    if (!conn.open) {
+                        setLobbyLoading(false);
+                        showToast(`找不到房間「${rawCode}」，請確認房號是否正確！`, 'error');
+                        cleanupPeer();
+                    }
+                }, 8000);
+
+                conn.on('open', () => {
+                    clearTimeout(connectTimeout);
+                    roomCode = rawCode;
+                    setLobbyLoading(false);
+                    // 向房主發送加入請求與暱稱
+                    conn.send({
+                        type: 'JOIN_REQUEST',
+                        name: myNickname
+                    });
+                    enterRoomUI();
+                    showToast(`成功連入房間 ${rawCode}！`, 'success');
+                });
+
+                conn.on('data', (msg) => {
+                    handleGuestReceiveData(msg);
+                });
+
+                conn.on('close', () => {
+                    showToast('房主已關閉房間或連線中斷', 'warning');
+                    leaveRoomCleanup();
+                });
+
+                conn.on('error', (err) => {
+                    clearTimeout(connectTimeout);
+                    setLobbyLoading(false);
+                    showToast('無法連接到房主，請確認房號', 'error');
+                });
+            });
+
+            peer.on('error', (err) => {
+                setLobbyLoading(false);
+                console.error('訪客 Peer 錯誤:', err);
+                showToast(`連線失敗：找不到房間「${rawCode}」`, 'error');
+            });
+        });
+
+        // 訪客處理房主廣播過來的訊息
+        function handleGuestReceiveData(msg) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'SYNC_STATE') {
+                roomState = msg.state;
+                renderRoomUI();
+            } else if (msg.type === 'SPIN_START') {
+                startSynchronizedSpin(msg.spinData);
+            }
+        }
+
+        function setLobbyLoading(loading, mode = '') {
+            createRoomBtn.disabled = loading;
+            joinRoomBtn.disabled = loading;
+            document.getElementById('createBtnText').textContent = (loading && mode === 'create') ? '正在建立房間...' : '建立新房間 (當房主)';
+            document.getElementById('joinBtnText').textContent = (loading && mode === 'join') ? '連線中...' : '加入房間';
+        }
+
+        // ==================== 進入與離開房間介面控制 ====================
+        function enterRoomUI() {
+            lobbySection.classList.add('hidden');
+            roomSection.classList.remove('hidden');
+
+            document.getElementById('displayRoomCode').textContent = roomCode;
+            document.getElementById('myDisplayName').textContent = myNickname;
+
+            const roleBadge = document.getElementById('roleBadge');
+            const spinBtn = document.getElementById('spinBtn');
+            const spinBtnText = document.getElementById('spinBtnText');
+            const spinBtnIcon = document.getElementById('spinBtnIcon');
+            const addForm = document.getElementById('addPunishmentForm');
+            const footerTools = document.getElementById('punishmentFooterTools');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+            const clickPlayerHint = document.getElementById('clickPlayerHint');
+
+            if (isHost) {
+                roleBadge.textContent = '👑 房主 (Host)';
+                roleBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800 border border-amber-300';
+                spinBtn.disabled = false;
+                spinBtnText.textContent = '開始旋轉！';
+                spinBtnIcon.className = 'fa-solid fa-play';
+                addForm.classList.remove('hidden');
+                footerTools.classList.remove('hidden');
+                clearHistoryBtn.classList.remove('hidden');
+                clickPlayerHint.classList.remove('hidden');
+            } else {
+                roleBadge.textContent = '🎮 訪客玩家';
+                roleBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700';
+                spinBtn.disabled = true;
+                spinBtnText.textContent = '等待房主啟動轉盤...';
+                spinBtnIcon.className = 'fa-solid fa-hourglass-half';
+                addForm.classList.add('hidden');
+                footerTools.classList.add('hidden');
+                clearHistoryBtn.classList.add('hidden');
+                clickPlayerHint.classList.add('hidden');
+            }
+
+            resizeCanvas();
+            renderRoomUI();
+        }
+
+        document.getElementById('leaveRoomBtn').addEventListener('click', () => {
+            leaveRoomCleanup();
+            showToast('已離開房間', 'info');
+        });
+
+        function cleanupPeer() {
+            guestConnections.clear();
+            if (hostConnection) {
+                try { hostConnection.close(); } catch (e) {}
+                hostConnection = null;
+            }
+            if (peer) {
+                try { peer.destroy(); } catch (e) {}
+                peer = null;
+            }
+        }
+
+        function leaveRoomCleanup() {
+            cleanupPeer();
+            isHost = false;
+            isSpinning = false;
+            roomCode = "";
+            roomSection.classList.add('hidden');
+            lobbySection.classList.remove('hidden');
+            setLobbyLoading(false);
+        }
+
+        // 一鍵複製房號
+        document.getElementById('copyRoomCodeBtn').addEventListener('click', () => {
+            if (!roomCode) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = roomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`已複製房號「${roomCode}」！快傳給朋友輸入加入`, 'success');
+        });
+
+        // ==================== 渲染房間介面 ====================
+        function renderRoomUI() {
+            // 1. 渲染在線玩家列表 & 指定玩家下拉選單
+            const players = roomState.players || [];
+            document.getElementById('playerCountBadge').textContent = `${players.length} 人`;
+            const playersListEl = document.getElementById('playersList');
+            const specificSelect = document.getElementById('specificPlayerSelect');
+            const prevSelected = specificSelect.value;
+
+            playersListEl.innerHTML = '';
+            specificSelect.innerHTML = '';
+
+            players.forEach(p => {
+                const isMe = p.id === myPeerId;
+                const li = document.createElement('li');
+                li.className = `flex items-center justify-between px-3 py-2.5 rounded-xl transition ${
+                    isMe ? 'bg-purple-50 border border-purple-200' : 'bg-slate-50'
+                } ${isHost ? 'cursor-pointer hover:bg-indigo-50' : ''}`;
+
+                if (isHost) {
+                    li.title = '點擊直接指定此玩家為受罰對象';
+                    li.addEventListener('click', () => {
+                        const specificRadio = document.querySelector('input[name="targetMode"][value="specific"]');
+                        specificRadio.checked = true;
+                        specificSelect.disabled = false;
+                        specificSelect.value = p.id;
+                        showToast(`已鎖定受罰對象：${p.name}`, 'info');
+                    });
+                }
+
+                li.innerHTML = `
+                    <div class="flex items-center gap-2 truncate">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 animate-pulse"></span>
+                        <span class="font-bold text-sm text-slate-800 truncate">${escapeHTML(p.name)}</span>
+                        ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-200 text-purple-800 font-bold">你</span>' : ''}
+                    </div>
+                    ${p.isHost ? '<span class="text-xs font-black text-amber-600 shrink-0">👑 房主</span>' : ''}
+                `;
+                playersListEl.appendChild(li);
+
+                // 更新下拉選單
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = p.name + (isMe ? ' (你)' : '');
+                specificSelect.appendChild(opt);
+            });
+
+            if (prevSelected && players.some(p => p.id === prevSelected)) {
+                specificSelect.value = prevSelected;
+            }
+
+            // 訪客不可更改受罰模式設定
+            document.querySelectorAll('input[name="targetMode"]').forEach(r => {
+                r.disabled = !isHost;
+            });
+            if (!isHost) {
+                specificSelect.disabled = true;
+            }
+
+            // 2. 渲染懲罰項目列表
+            const punishments = roomState.punishments || [];
+            document.getElementById('punishmentCountBadge').textContent = `${punishments.length} 項`;
+            const punishmentsListEl = document.getElementById('punishmentsList');
+            punishmentsListEl.innerHTML = '';
+
+            punishments.forEach((text, index) => {
+                const color = WHEEL_COLORS[index % WHEEL_COLORS.length];
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 transition';
+                li.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color}"></span>
+                        <span class="text-sm font-bold text-slate-700 truncate">${escapeHTML(text)}</span>
+                    </div>
+                    ${isHost ? `
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="edit-punishment-btn p-1 text-slate-400 hover:text-indigo-600 transition" data-index="${index}" title="編輯">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button class="delete-punishment-btn p-1 text-slate-400 hover:text-rose-600 transition" data-index="${index}" title="刪除">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                    ` : ''}
+                `;
+                punishmentsListEl.appendChild(li);
+            });
+
+            if (isHost) {
+                document.querySelectorAll('.delete-punishment-btn').forEach(btn => {
+                    btn.addEventListener('click', () => handleDeletePunishment(parseInt(btn.dataset.index)));
+                });
+                document.querySelectorAll('.edit-punishment-btn').forEach(btn => {
+                    btn.addEventListener('click', () => handleEditPunishment(parseInt(btn.dataset.index)));
+                });
+            }
+
+            // 3. 渲染歷史紀錄
+            const history = roomState.history || [];
+            const historyListEl = document.getElementById('historyList');
+            if (history.length === 0) {
+                historyListEl.innerHTML = `<li class="text-center text-slate-400 text-xs py-4">尚未有抽選紀錄，快轉動轉盤吧！</li>`;
+            } else {
+                historyListEl.innerHTML = '';
+                [...history].reverse().forEach((item) => {
+                    const li = document.createElement('li');
+                    li.className = 'p-2.5 rounded-xl bg-amber-50/80 border border-amber-100 flex flex-col gap-0.5';
+                    li.innerHTML = `
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-black text-indigo-700">🎯 ${escapeHTML(item.playerName)}</span>
+                            <span class="text-[10px] text-slate-400">${item.timeStr || ''}</span>
+                        </div>
+                        <span class="text-xs font-bold text-rose-600">👉 ${escapeHTML(item.punishment)}</span>
+                    `;
+                    historyListEl.appendChild(li);
+                });
+            }
+
+            // 4. 重繪轉盤
+            if (!isSpinning) {
+                drawWheel();
+            }
+        }
+
+        // 受罰模式切換 (隨機 vs 指定)
+        document.querySelectorAll('input[name="targetMode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                if (!isHost) return;
+                const specificSelect = document.getElementById('specificPlayerSelect');
+                specificSelect.disabled = e.target.value !== 'specific';
+            });
+        });
+
+        // ==================== 懲罰項目編輯 (房主操作並即時廣播) ====================
+        document.getElementById('addPunishmentForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!isHost || isSpinning) return;
+            const input = document.getElementById('newPunishmentInput');
+            const newText = input.value.trim();
+            if (!newText) return;
+
+            if (roomState.punishments.length >= 16) {
+                showToast('轉盤最多支援 16 個懲罰項目！', 'warning');
+                return;
+            }
+
+            roomState.punishments.push(newText);
+            input.value = '';
+            broadcastState();
+            renderRoomUI();
+        });
+
+        function handleDeletePunishment(index) {
+            if (!isHost || isSpinning) return;
+            if (roomState.punishments.length <= 2) {
+                showToast('轉盤至少需要保留 2 個懲罰項目！', 'warning');
+                return;
+            }
+            roomState.punishments.splice(index, 1);
+            broadcastState();
+            renderRoomUI();
+        }
+
+        function handleEditPunishment(index) {
+            if (!isHost || isSpinning) return;
+            const oldText = roomState.punishments[index];
+            const li = document.querySelectorAll('#punishmentsList li')[index];
+            if (!li) return;
+
+            li.innerHTML = `
+                <input type="text" id="inlineEditInput" value="${escapeHTML(oldText)}" maxlength="16"
+                    class="flex-1 min-w-0 px-2 py-1 rounded-lg border border-indigo-400 text-sm font-bold bg-white focus:outline-none">
+                <button id="saveInlineEditBtn" class="px-2 py-1 rounded-lg bg-emerald-500 text-white text-xs font-bold">確定</button>
+            `;
+            const inlineInput = document.getElementById('inlineEditInput');
+            inlineInput.focus();
+            inlineInput.select();
+
+            const saveEdit = () => {
+                const updated = inlineInput.value.trim();
+                if (updated && updated !== oldText) {
+                    roomState.punishments[index] = updated;
+                    broadcastState();
+                }
+                renderRoomUI();
+            };
+
+            document.getElementById('saveInlineEditBtn').addEventListener('click', saveEdit);
+            inlineInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') saveEdit();
+                if (e.key === 'Escape') renderRoomUI();
+            });
+        }
+
+        document.getElementById('resetDefaultPunishmentsBtn').addEventListener('click', () => {
+            if (!isHost || isSpinning) return;
+            roomState.punishments = [...DEFAULT_PUNISHMENTS];
+            broadcastState();
+            renderRoomUI();
+            showToast('已恢復預設懲罰項目', 'info');
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+            if (!isHost) return;
+            roomState.history = [];
+            broadcastState();
+            renderRoomUI();
+            showToast('已清空本局紀錄', 'info');
+        });
+
+        // ==================== HTML5 Canvas 轉盤繪製與物理減速動畫 ====================
+        function resizeCanvas() {
+            const container = wheelCanvas.parentElement;
+            if (!container) return;
+            const size = container.clientWidth;
+            const dpr = window.devicePixelRatio || 1;
+            wheelCanvas.width = size * dpr;
+            wheelCanvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawWheel();
+        }
+
+        window.addEventListener('resize', () => {
+            if (!roomSection.classList.contains('hidden')) {
+                resizeCanvas();
+            }
+        });
+
+        function drawWheel() {
+            const punishments = (roomState.punishments && roomState.punishments.length > 0)
+                ? roomState.punishments
+                : DEFAULT_PUNISHMENTS;
+
+            const size = wheelCanvas.clientWidth;
+            if (size === 0) return;
+
+            const centerX = size / 2;
+            const centerY = size / 2;
+            const radius = size / 2;
+            const numSegments = punishments.length;
+            const arcSize = (2 * Math.PI) / numSegments;
+
+            ctx.clearRect(0, 0, size, size);
+
+            for (let i = 0; i < numSegments; i++) {
+                // 第 0 格從上方 (-PI/2) 開始順時針繪製
+                const startAngle = currentRotation + i * arcSize - Math.PI / 2;
+                const endAngle = startAngle + arcSize;
+
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+                ctx.fill();
+
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.stroke();
+
+                // 繪製懲罰文字
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + arcSize / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.shadowColor = 'rgba(0,0,0,0.35)';
+                ctx.shadowBlur = 4;
+
+                const baseFontSize = Math.max(12, Math.min(17, Math.floor(size / 22)));
+                ctx.font = `900 ${baseFontSize}px "Noto Sans TC", sans-serif`;
+
+                const label = punishments[i].length > 9 ? punishments[i].slice(0, 8) + '..' : punishments[i];
+                ctx.fillText(label, radius - 18, baseFontSize / 3);
+                ctx.restore();
+            }
+        }
+
+        // 房主點擊「開始旋轉」按鈕
+        document.getElementById('spinBtn').addEventListener('click', () => {
+            if (!isHost || isSpinning) return;
+
+            const punishments = roomState.punishments;
+            const players = roomState.players;
+
+            if (punishments.length < 2) {
+                showToast('請至少設定 2 個懲罰項目！', 'warning');
+                return;
+            }
+            if (players.length === 0) return;
+
+            // 1. 決定受罰玩家 (隨機或指定)
+            const mode = document.querySelector('input[name="targetMode"]:checked').value;
+            let chosenPlayer = players[0];
+
+            if (mode === 'specific') {
+                const selectedId = document.getElementById('specificPlayerSelect').value;
+                chosenPlayer = players.find(p => p.id === selectedId) || players[0];
+            } else {
+                const randIdx = Math.floor(Math.random() * players.length);
+                chosenPlayer = players[randIdx];
+            }
+
+            // 2. 決定中獎懲罰與目標旋轉角度
+            const numSegments = punishments.length;
+            const arcSize = (2 * Math.PI) / numSegments;
+            const winningIndex = Math.floor(Math.random() * numSegments);
+
+            // 計算停在正上方指針的目標角度 (扇形內 20%~80% 隨機偏移避免壓線)
+            const randomOffset = (0.2 + Math.random() * 0.6) * arcSize;
+            const baseTargetAngle = (2 * Math.PI) - (winningIndex * arcSize + randomOffset);
+            const extraSpins = (6 + Math.floor(Math.random() * 4)) * (2 * Math.PI);
+            const totalTargetAngle = extraSpins + baseTargetAngle;
+
+            const spinData = {
+                targetPlayerName: chosenPlayer.name,
+                punishmentIndex: winningIndex,
+                punishmentText: punishments[winningIndex],
+                targetAngle: totalTargetAngle,
+                duration: 5000
+            };
+
+            // 廣播給所有訪客同步啟動，並啟動房主本地動畫
+            broadcastSpin(spinData);
+            startSynchronizedSpin(spinData);
+        });
+
+        // 所有裝置同步執行物理緩動減速動畫
+        function startSynchronizedSpin(spinData) {
+            if (isSpinning) return;
+            isSpinning = true;
+
+            const spinBtn = document.getElementById('spinBtn');
+            const spinBtnText = document.getElementById('spinBtnText');
+            const statusBanner = document.getElementById('wheelStatusBanner');
+
+            spinBtn.disabled = true;
+            spinBtnText.textContent = '命運轉動中...';
+            statusBanner.innerHTML = `
+                <span class="text-sm font-black text-rose-600 animate-pulse">
+                    🔥 正在為「${escapeHTML(spinData.targetPlayerName)}」抽取懲罰...
+                </span>
+            `;
+
+            const startRotation = currentRotation % (2 * Math.PI);
+            const endRotation = spinData.targetAngle;
+            const duration = spinData.duration || 5000;
+            const startTime = performance.now();
+
+            const punishments = roomState.punishments || DEFAULT_PUNISHMENTS;
+            const arcSize = (2 * Math.PI) / punishments.length;
+            let lastTickIndex = Math.floor(startRotation / arcSize);
+
+            function animateFrame(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                // Ease-Out Cubic 減速曲線
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                currentRotation = startRotation + (endRotation - startRotation) * easeOut;
+
+                // 指針跨格音效與微震動
+                const currentTickIndex = Math.floor(currentRotation / arcSize);
+                if (currentTickIndex !== lastTickIndex) {
+                    playTickSound();
+                    lastTickIndex = currentTickIndex;
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateFrame);
+                } else {
+                    isSpinning = false;
+                    if (isHost) {
+                        spinBtn.disabled = false;
+                        spinBtnText.textContent = '再轉一次！';
+                    } else {
+                        spinBtnText.textContent = '等待房主啟動轉盤...';
+                    }
+
+                    statusBanner.innerHTML = `
+                        <span class="text-sm font-black text-indigo-800">
+                            🎉 本輪結果：<span class="text-rose-600">${escapeHTML(spinData.targetPlayerName)}</span> ➔ <span class="underline">${escapeHTML(spinData.punishmentText)}</span>
+                        </span>
+                    `;
+
+                    playWinSound();
+                    showResultModal(spinData.targetPlayerName, spinData.punishmentText);
+
+                    // 房主將結果記錄到歷史清單並廣播同步
+                    if (isHost) {
+                        const nowDate = new Date();
+                        const timeStr = `${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`;
+                        roomState.history.push({
+                            playerName: spinData.targetPlayerName,
+                            punishment: spinData.punishmentText,
+                            timeStr: timeStr
+                        });
+                        if (roomState.history.length > 20) roomState.history.shift();
+                        broadcastState();
+                        renderRoomUI();
+                    }
+                }
+            }
+
+            requestAnimationFrame(animateFrame);
+        }
+
+        // ==================== 彈窗控制與防 XSS 工具 ====================
+        function showResultModal(playerName, punishmentText) {
+            document.getElementById('modalTargetPlayer').textContent = playerName;
+            document.getElementById('modalPunishmentText').textContent = punishmentText;
+            const modal = document.getElementById('resultModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        document.getElementById('closeResultModalBtn').addEventListener('click', () => {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        // 期末報告原理說明彈窗
+        const archModal = document.getElementById('archModal');
+        document.getElementById('openArchModalBtn').addEventListener('click', () => {
+            archModal.classList.remove('hidden');
+            archModal.classList.add('flex');
+        });
+        [document.getElementById('closeArchModalBtn'), document.getElementById('confirmArchModalBtn')].forEach(btn => {
+            btn.addEventListener('click', () => {
+                archModal.classList.add('hidden');
+                archModal.classList.remove('flex');
+            });
+        });
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, match => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[match]));
+        }
+    </script>
 </body>
 </html>
